@@ -7,7 +7,7 @@ import { SISTEMAS, ORDEN_SIS, ajustaEstado } from './sistemas.js';
 
 const VERSION = 'v1.0';
 const MAX_DADOS = 12;
-const CORTO = 4;          // media anchura de la mesa en unidades: más bajo = dados más grandes
+const CORTO = 5;          // media anchura de la mesa en unidades: más bajo = dados más grandes
 const BORDE = 7;          // px del marco de madera alrededor del fieltro
 const $ = s => document.querySelector(s);
 const guarda = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
@@ -214,8 +214,8 @@ function pieza(tipo) {
     } else {
       const v = def.valores[i];
       const txt = tipo === 'd00' ? (v ? v + '0' : '00') : String(v);
-      const tam = def.lados === 10 ? inr * (txt.length > 1 ? 1.12 : 1.62)       // la cometa del d10 es estrecha: números más grandes
-        : inr * (txt.length > 1 ? 1.02 : 1.3);
+      const tam = def.lados === 10 ? inr * (txt.length > 1 ? 1.2 : 1.74)        // la cometa del d10 es estrecha: números más grandes
+        : inr * (txt.length > 1 ? 1.1 : 1.42);                                    // un 8-10 % más grandes desde que los dados son más pequeños
       g.font = fuente(tam);
       const baja = def.lados === 10 ? inr * 0.2 : (c.idx.length === 3 ? inr * 0.06 : 0);   // en cometas y triángulos, un poco hacia la parte ancha
       const raya = tipo !== 'd00' && (v === 6 || v === 9);   // el 6 y el 9 llevan raya debajo en todos los dados

@@ -3,7 +3,7 @@ import * as C from './lib/cannon-es.min.js';
 import { crear } from './dados.js';
 
 export const PASO = 1 / 120;
-export const FUERZA = [0, 22.5, 23.5, 26, 27.5, 28.5, 29.5, 30.5, 31, 31, 28, 26, 23, 23, 23, 23];   // velocidad de salida según el número de dados
+export const FUERZA = [0, 22.5, 21.9, 23.2, 25, 26, 27.4, 28.4, 28.8, 29, 29, 29, 29, 29, 29, 29];   // calibrada para dados de 86 px en un iPhone de 390 (CORTO = 5)   // velocidad de salida según el número de dados
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Mesa {
