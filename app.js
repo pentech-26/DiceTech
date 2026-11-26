@@ -3,6 +3,7 @@ import * as THREE from './lib/three.min.js';
 import { Mesa, PASO } from './fisica.js';
 import { crear, sub, dot, cross, uni } from './dados.js';
 import { T, IDIOMAS } from './textos.js';
+import { SISTEMAS, ORDEN_SIS, ajustaEstado } from './sistemas.js';
 
 const VERSION = 'v1.0';
 const MAX_DADOS = 12;
@@ -32,22 +33,30 @@ const COLOR = {
   d6:  { base: '#ece3cc', canto: '#fffaf0', tinta: '#27221b' },
   d8:  { base: '#2f5f96', canto: '#5488c4', tinta: '#f3f7ff' },
   d10: { base: '#ece3cc', canto: '#fffaf0', tinta: '#27221b' },
-  d00: { base: '#17362e', canto: '#2f6353', tinta: '#e6c67c' },
+  d00: { base: '#17362e', canto: '#c09445', tinta: '#e6c67c' },   // canto dorado: no se funde con el fondo verde de Cthulhu
   d12: { base: '#6a4592', canto: '#9069bb', tinta: '#f6efff' },
-  d20: { base: '#c08a2b', canto: '#e6b65c', tinta: '#241a08' }
+  d20: { base: '#c08a2b', canto: '#e6b65c', tinta: '#241a08' },
+  d10n: { base: '#1c1a1b', canto: '#3b3537', tinta: '#eadfc8' },   // Vampiro: dados normales, negros
+  d10h: { base: '#c8142c', canto: '#ee4a5e', tinta: '#fff4ee' }    // Vampiro V5: dados de Hambre, carmesí vivo (destacan sobre el burdeos)
 };
 COLOR.d100 = COLOR.d00;
 
 let idioma = idiomaInicial(), t = T[idioma];
 let tema = lee('dicetech-tema', 'auto');
 // La selección (modo, habilidad, dados y modificador) empieza siempre de cero: al abrir la app y al volver del tapete
-let modo, hab, libre, mod;
+// Sistemas: la edición elegida sí se recuerda (no cambia entre partidas); los valores de los controles, no
+let modo, sis, EST, libre, mod, confirmar;
+const ED = {};
+for (const k of ORDEN_SIS) { const v = lee('dicetech-ed-' + k, null); ED[k] = SISTEMAS[k].ediciones.includes(v) ? v : SISTEMAS[k].porDefecto; }
 function seleccionInicial() {
-  modo = 'libre';                // nada marcado: ni la tarjeta de Cthulhu ni ningún dado
-  hab = 50;
+  modo = 'libre';                // nada marcado: ningún sistema ni ningún dado
+  sis = null;
+  EST = {};
+  confirmar = false;
   libre = { d4: 0, d6: 0, d8: 0, d10: 0, d12: 0, d20: 0, d100: 0 };
   mod = 0;
 }
+const est = () => (EST[sis] = ajustaEstado(sis, ED[sis], EST[sis] || {}));
 seleccionInicial();
 let sonido = lee('dicetech-sonido', true);
 let historial = lee('dicetech-historial-v1', []);
@@ -57,7 +66,7 @@ let fase = 'vacio';        // vacio · agitando (suenan los dados, aún no se ve
 /* ───────────── Sonido (sintetizado, sin archivos) ───────────── */
 let ac = null, ruido = null, salida = null, rumorG = null;
 const ultimoGolpe = { suelo: 0, pared: 0, dado: 0 };
-const TONO = { d4: 1.3, d6: 1.12, d8: 1.15, d10: 1.02, d00: 1, d12: 0.93, d20: 0.88 };   // los grandes, más graves
+const TONO = { d4: 1.3, d6: 1.12, d8: 1.15, d10: 1.02, d10n: 1.02, d10h: 1.02, d00: 1, d12: 0.93, d20: 0.88 };   // los grandes, más graves
 
 function despiertaAudio() {
   if (!ac) {
@@ -115,6 +124,16 @@ function golpe(v, contra, tipoDado) {
   }
 }
 function rumor(n) { if (rumorG) rumorG.gain.setTargetAtTime(sonido ? n : 0, ac.currentTime, 0.06); }
+
+/* ───────────── Fondos del tapete por sistema (arte de Davito) ───────────── */
+// ix / it / ib: grosor del marco dibujado (fracción del ancho / alto) para que los dados reboten dentro
+const FONDOS = {
+  dnd:  { borde: '#6b2d05', ix: 0.035, it: 0.025, ib: 0.03 },                  // pergamino con mapa
+  vam:  { borde: '#160407', ix: 0.035, it: 0.035, ib: 0.035 },                 // burdeos gótico con vidrieras
+  cth:  { borde: '#071409', ix: 0.03, it: 0.025, ib: 0.025 },                  // verde ocultista con tentáculos
+  wfrp: { borde: '#21150c', ix: 0.068, it: 0.1, ib: 0.085, resAbajo: true }    // chapa de guerra con calavera
+};
+let fondo = null;
 
 /* ───────────── Escena 3D del tapete ───────────── */
 const lienzo = $('#lienzo');
@@ -199,10 +218,16 @@ function pieza(tipo) {
         : inr * (txt.length > 1 ? 1.02 : 1.3);
       g.font = fuente(tam);
       const baja = def.lados === 10 ? inr * 0.2 : (c.idx.length === 3 ? inr * 0.06 : 0);   // en cometas y triángulos, un poco hacia la parte ancha
-      g.fillText(txt, cx, cy + baja + tam * 0.04);
-      if (def.lados >= 10 && tipo !== 'd00' && (v === 6 || v === 9)) {
-        const w = g.measureText(txt).width;
-        g.fillRect(cx - w * 0.42, cy + baja + tam * 0.47, w * 0.84, Math.max(4, tam * 0.1));   // raya del 6 y el 9
+      const raya = tipo !== 'd00' && (v === 6 || v === 9);   // el 6 y el 9 llevan raya debajo en todos los dados
+      const grueso = Math.max(5, tam * 0.09), hueco = tam * 0.2;
+      const sube = raya ? (hueco + grueso) / 2 : 0;             // con raya, el número sube un poco para que todo quede centrado
+      const y = cy + baja + tam * 0.04 - sube;
+      g.fillText(txt, cx, y);
+      if (raya) {
+        const m = g.measureText(txt);
+        const pie = y + (m.actualBoundingBoxDescent || tam * 0.36);   // donde acaba de verdad la cifra
+        const w = (m.actualBoundingBoxLeft + m.actualBoundingBoxRight) || m.width;
+        g.fillRect(cx - w * 0.45, pie + hueco, w * 0.9, grueso);
       }
     }
     for (let j = 1; j < V.length - 1; j++) {
@@ -241,7 +266,9 @@ function ajusta() {
   const u = hw / (w / 2);                    // unidades por píxel
   // paredes en el borde del fieltro; un poco hacia dentro porque la perspectiva abre los dados hacia fuera
   // abajo quedan los botones flotantes (22 px + 50 px): los dados no se paran debajo
-  mesa.limites((w / 2 - BORDE) * u * 0.93, (h / 2 - BORDE) * u * 0.955, (72 - BORDE) * u);
+  const F = fondo && FONDOS[fondo];
+  const L = F ? Math.max(BORDE, w * F.ix) : BORDE, T = F ? Math.max(BORDE, h * F.it) : BORDE, B = F ? Math.max(BORDE, h * F.ib) : BORDE;
+  mesa.limites((w / 2 - L) * u * 0.93, (h / 2 - BORDE) * u * 0.955, (Math.max(72, B) - BORDE) * u, (T - BORDE) * u);
   pinta();
 }
 
@@ -291,7 +318,7 @@ const sinMov = () => window.matchMedia && matchMedia('(prefers-reduced-motion: r
 const totalDados = () => ORDEN.reduce((s, k) => s + libre[k] * (k === 'd100' ? 2 : 1), 0);
 
 function tiposTirada() {
-  if (modo === 'cth') return ['d00', 'd10'];
+  if (modo === 'sis') return SISTEMAS[sis].tipos(est(), ED[sis], confirmar);
   const tipos = [];
   for (const k of ORDEN) for (let i = 0; i < libre[k]; i++) k === 'd100' ? tipos.push('d00', 'd10') : tipos.push(k);
   return tipos;
@@ -316,7 +343,7 @@ function tirar(fuerza) {
     escena.add(malla);
     return { dado, malla };
   });
-  ultima = { pendiente: true, m: modo, h: hab, mod };
+  ultima = { pendiente: true, m: modo, sis, ed: sis && ED[sis], e: sis && { ...est() }, conf: confirmar, mod };
   rodando = true; fase = 'rodando';
   $('#pista').classList.add('fuera');
   $('#resT').classList.remove('ver');
@@ -328,13 +355,6 @@ function tirar(fuerza) {
   } else { previo = performance.now(); resto = 0; requestAnimationFrame(cuadro); }
 }
 
-function nivelCth(r, h) {               // ediciones anteriores a la 7.ª
-  if (r === 1) return 'critico';        // 01 siempre acierta
-  if (r === 100) return 'pifia';        // 00 siempre falla
-  if (r <= Math.floor(h / 5)) return 'especial';
-  return r <= h ? 'exito' : 'fallo';
-}
-
 function fin() {
   rumor(0);
   if (!enTapete) return;
@@ -342,11 +362,14 @@ function fin() {
   const ds = mesa.dados, grupos = [];
   for (let i = 0; i < ds.length; i++) {
     if (ds[i].tipo === 'd00') { const r = ds[i].valor * 10 + ds[i + 1].valor; grupos.push(['d100', r === 0 ? 100 : r]); i++; }
-    else grupos.push([ds[i].tipo, ds[i].tipo === 'd10' && ds[i].valor === 0 ? 10 : ds[i].valor]);
+    else grupos.push([ds[i].tipo, ds[i].tipo.startsWith('d10') && ds[i].valor === 0 ? 10 : ds[i].valor]);
   }
   const reg = { f: Date.now(), m: ultima.m };
-  if (reg.m === 'cth') { reg.r = grupos[0][1]; reg.h = ultima.h; reg.n = nivelCth(reg.r, reg.h); }
-  else { reg.g = grupos; reg.mod = ultima.mod; reg.r = grupos.reduce((s, x) => s + x[1], 0) + ultima.mod; }
+  if (reg.m === 'sis') {
+    const r = SISTEMAS[ultima.sis].evalua(ds.map(d => ({ tipo: d.tipo, valor: d.valor })), ultima.e, ultima.ed, t, ultima.conf);
+    Object.assign(reg, { sis: ultima.sis, ed: ultima.ed, num: r.num, n: r.n, tit: r.tit, det: r.det });
+    confirmar = !!r.confirmar;                // 3.ª / 3.5: la siguiente tirada confirma el crítico
+  } else { reg.g = grupos; reg.mod = ultima.mod; reg.r = grupos.reduce((s, x) => s + x[1], 0) + ultima.mod; }
   ultima = reg;
   historial.unshift(reg);
   historial = historial.slice(0, 100);
@@ -371,17 +394,19 @@ function pintaResultado() {
   const box = $('#resT');
   box.removeAttribute('data-n');
   if (!ultima || ultima.pendiente) { box.classList.remove('ver'); return; }
-  $('#resN').textContent = ultima.m === 'cth' ? cifra(ultima.r) : ultima.r;
-  if (ultima.m === 'cth') {
-    box.dataset.n = ultima.n;
-    $('#resNiv').textContent = t[ultima.n];
-    $('#resNiv').hidden = false;
-    $('#resDet').textContent = t.umbral.replace('{h}', ultima.h).replace('{e}', cifra(Math.max(1, Math.floor(ultima.h / 5))));
+  if (ultima.m === 'sis') {
+    $('#resN').textContent = ultima.num;
+    if (ultima.n) box.dataset.n = ultima.n;
+    const esc = x => String(x).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    $('#resNiv').innerHTML = esc(ultima.tit || '').replace(/([+−-]?\d+)/g, '<span class="cif">$1</span>');   // las cifras, en la letra de los números
+    $('#resNiv').hidden = !ultima.tit;
+    $('#resDet').textContent = ultima.det;
   } else {
+    $('#resN').textContent = ultima.r;
     $('#resNiv').hidden = true;
     $('#resDet').textContent = desglose(ultima);
   }
-  $('#resOtra').textContent = agitaActivo() ? t.otraAgita : t.otraToca;
+  $('#resOtra').textContent = confirmar ? (agitaActivo() ? t.confirmarAgita : t.confirmarToca) : (agitaActivo() ? t.otraAgita : t.otraToca);
   $('#pista').classList.add('fuera');
   // la tarjeta se pone donde no tape dados: abajo por defecto, arriba si abajo hay más
   const alto = lienzo.clientHeight, v = new THREE.Vector3();
@@ -392,7 +417,7 @@ function pintaResultado() {
     if (y > alto - 300) abajo++;
     if (y < 230) arriba++;
   }
-  box.classList.toggle('arriba', abajo > arriba);
+  box.classList.toggle('arriba', abajo > arriba && !(fondo && FONDOS[fondo].resAbajo));   // Warhammer: arriba hay mucho adorno
   box.classList.remove('ver'); void box.offsetWidth; box.classList.add('ver');
 }
 
@@ -404,9 +429,13 @@ function abreTapete() {
   if (puedeAgitar && agitar !== false && !escucha && !denegado) activaAgitar(false);   // el permiso del iPhone sale de este toque
   enTapete = true;
   ultima = null; fase = 'vacio';
-  $('#tapete').classList.add('abierto');
+  fondo = modo === 'sis' && FONDOS[sis] ? sis : null;       // con sistema, su fondo; en tirada libre, el fieltro
+  const tap = $('#tapete');
+  if (fondo) tap.dataset.fondo = fondo; else delete tap.dataset.fondo;
+  tap.classList.add('abierto');
   document.body.classList.add('en-tapete');
-  document.querySelector('meta[name="theme-color"]').content = '#2a1a0e';
+  document.body.style.backgroundColor = fondo ? FONDOS[fondo].borde : '';   // la franja de abajo del iPhone, del color del marco
+  document.querySelector('meta[name="theme-color"]').content = fondo ? FONDOS[fondo].borde : '#2a1a0e';
   try { history.pushState({ tapete: 1 }, ''); } catch (e) {}
   aTapete = performance.now();
   $('#resT').classList.remove('ver');
@@ -424,6 +453,8 @@ function cierraTapete() {
   enTapete = false; rodando = false; fase = 'vacio'; rumor(0);
   $('#tapete').classList.remove('abierto');
   document.body.classList.remove('en-tapete');
+  document.body.style.backgroundColor = '';
+  fondo = null;
   limpiaMesa();
   pintaTema();
   arrancaMinis();
@@ -583,10 +614,63 @@ function construyeRejilla() {
     `<div class="celda mod"><div class="modTxt" id="modTxt"></div><button class="paso mini" data-mod="-1" style="grid-row:2;grid-column:1">−</button><span id="modVal"></span><button class="paso mini" data-mod="1" style="grid-row:2;grid-column:3">+</button></div>`;
 }
 
+const NOMBRE_SIS = {
+  cth: () => 'Cthulhu', dnd: () => 'D&D', wfrp: () => 'Warhammer',
+  vam: () => ({ es: 'Vampiro', ca: 'Vampir', it: 'Vampiri' }[idioma] || 'Vampire')
+};
+function nombreEd(k, ed) {
+  const n = {
+    cth: { clasica: '1–6', 7: '7' },
+    dnd: { ad: `Básico / AD&D (${t.gac0})`, 3: '3 / 3.5', 4: '4', 5: '5 (2014 / 2024)' },
+    vam: { 12: '1 / 2', rev: t.revisada, v20: 'V20', v5: 'V5' },
+    wfrp: { 1: '1', 2: '2', 4: '4' }
+  }[k][ed];
+  return /^\d/.test(n) ? `${t.edicion} ${n}` : n;
+}
+const sgn = v => (v > 0 ? '+' + v : v < 0 ? '−' + Math.abs(v) : '0');
+function valorCampo(c, v) { return c.vacio != null && v === c.vacio ? '—' : c.signo ? sgn(v) : String(v); }
+
+function pintaSistema() {
+  $('#pestanas').innerHTML = ORDEN_SIS.map(k => `<button data-sis="${k}" class="${k === sis ? 'activo' : ''}">${NOMBRE_SIS[k]()}</button>`).join('');
+  $('#sis').classList.toggle('activa', !!sis);
+  $('#sis').dataset.sis = sis || '';
+  $('#sisCuerpo').hidden = !sis;
+  if (!sis) return;
+  const e = est(), S = SISTEMAS[sis], ed = ED[sis];
+  $('#selEd').innerHTML = S.ediciones.map(k => `<option value="${k}" ${k === ed ? 'selected' : ''}>${nombreEd(sis, k)}</option>`).join('');
+  $('#campos').innerHTML = S.campos(ed, e).map(c => {
+    const et = `<span class="et">${t[c.et] || c.et}</span>`;
+    if (c.tipo === 'num') return `<div class="campo${c.ancho ? ' ancho' : ''}">${et}<div class="ctl">
+      <button class="paso" data-num="${c.id}" data-p="${-c.paso}" aria-label="−">−</button>
+      <input class="numIn" data-campo="${c.id}" type="text" inputmode="numeric" ${c.signo || c.vacio != null ? 'readonly' : ''} value="${valorCampo(c, e[c.id])}">
+      <button class="paso" data-num="${c.id}" data-p="${c.paso}" aria-label="+">+</button></div></div>`;
+    if (c.tipo === 'seg') return `<div class="campo ancho">${et}<div class="seg">${c.ops.map(o =>
+      `<button data-seg="${c.id}" data-v="${o[0]}" class="${String(e[c.id]) === String(o[0]) ? 'activo' : ''}">${t[o[1]] || o[1]}</button>`).join('')}</div></div>`;
+    return `<div class="campo ancho fila">${et}<button class="interruptor${e[c.id] ? ' on' : ''}" data-sw="${c.id}" role="switch" aria-checked="${!!e[c.id]}"><i></i><span>${e[c.id] ? t.si : t.no}</span></button></div>`;
+  }).join('');
+}
+
+function campoDef(id) { return SISTEMAS[sis].campos(ED[sis], est()).find(c => c.id === id); }
+function cambiaCampo(id, v, sumar) {
+  const c = campoDef(id), e = est();
+  if (!c) return;
+  if (c.tipo === 'num') e[id] = Math.max(c.min, Math.min(c.max, sumar ? e[id] + v : v));
+  else e[id] = v;
+  if (sis === 'vam') e.hambre = Math.min(e.hambre, e.dados);
+  confirmar = false;
+  ajustaEstado(sis, ED[sis], e);
+  pintaSelector();
+}
+function eligeSistema(k) {
+  if (sis === k) { sis = null; modo = 'libre'; }               // tocar el activo lo desmarca
+  else { sis = k; modo = 'sis'; est(); }
+  confirmar = false;
+  pintaSelector();
+}
+
 function pintaSelector() {
-  $('#cth').classList.toggle('activa', modo === 'cth');
-  $('#rejilla').classList.toggle('apagada', modo === 'cth');
-  $('#hab').value = hab;
+  pintaSistema();
+  $('#rejilla').classList.toggle('apagada', modo === 'sis');
   $('#modVal').textContent = (mod >= 0 ? '+' : '−') + Math.abs(mod);
   document.querySelectorAll('.celda.dado').forEach(c => {
     const n = libre[c.dataset.d];
@@ -594,7 +678,7 @@ function pintaSelector() {
     c.querySelector('.cuenta').textContent = n;
   });
   let txt;
-  if (modo === 'cth') txt = `${t.tuTirada}: <b>d100</b> · ${t.habilidad} <b>${hab} %</b>`;
+  if (modo === 'sis') txt = `${t.tuTirada}: <b>${SISTEMAS[sis].resumen(est(), ED[sis], t)}</b>`;
   else if (!totalDados()) txt = `<span style="color:var(--tenue)">${t.sinDados}</span>`;
   else {
     txt = ORDEN.filter(k => libre[k]).map(k => `<b>${libre[k] > 1 ? libre[k] : ''}${k}</b>`).join(' + ');
@@ -602,14 +686,13 @@ function pintaSelector() {
     txt = `${t.tuTirada}: ${txt}`;
   }
   $('#resumen').innerHTML = txt;
-  $('#btnVaciar').hidden = modo === 'cth' || (!totalDados() && !mod);
+  $('#btnVaciar').hidden = modo === 'sis' || (!totalDados() && !mod);
 }
 
 function aplicaIdioma() {
   t = T[idioma];
   document.documentElement.lang = idioma;
-  $('#cthT').textContent = 'Cthulhu';
-  $('#cthS').textContent = `d100 · ${t.habilidad}`;
+  $('#sisT').textContent = t.sistema;
   $('#separa').textContent = t.elige;
   $('#modTxt').textContent = t.mod;
   $('#btnVaciar').textContent = t.vaciar;
@@ -619,6 +702,7 @@ function aplicaIdioma() {
   $('#txtRepetir').textContent = t.repetir;
   $('#btnLegal').textContent = `${t.legal} · ${VERSION}`;
   $('#gira').textContent = t.gira;
+  if ($('#introToca')) $('#introToca').textContent = t.tocaEmpezar;
   $('#menuIdioma').innerHTML = Object.keys(IDIOMAS).map(k => `<button data-idioma="${k}" class="${k === idioma ? 'activo' : ''}">${IDIOMAS[k]}</button>`).join('');
   pintaTema(); pintaAgitar(); pintaSelector(); pintaPista();
   if (enTapete && ultima && !ultima.pendiente) pintaResultado();
@@ -653,70 +737,68 @@ function cierraHoja() { $('#velo').classList.remove('abierto'); }
 
 function abreHistorial() {
   const hora = f => new Date(f).toLocaleTimeString(idioma, { hour: '2-digit', minute: '2-digit' });
-  const html = historial.length ? historial.map(r => r.m === 'cth'
-    ? `<div class="tir" data-n="${r.n}"><div class="n">${cifra(r.r)}</div><div class="d">${t[r.n]}<small>${hora(r.f)} · Cthulhu · ${r.h} %</small></div></div>`
-    : `<div class="tir"><div class="n">${r.r}</div><div class="d">${desglose(r)}<small>${hora(r.f)}</small></div></div>`).join('')
+  const fila = r => {
+    if (r.m === 'sis') return `<div class="tir" data-n="${r.n || ''}"><div class="n">${r.num}</div><div class="d">${r.tit || ''}<small>${hora(r.f)} · ${NOMBRE_SIS[r.sis]()} · ${nombreEd(r.sis, r.ed)}</small><small>${r.det || ''}</small></div></div>`;
+    if (r.m === 'cth') return `<div class="tir" data-n="${r.n}"><div class="n">${cifra(r.r)}</div><div class="d">${t[r.n]}<small>${hora(r.f)} · Cthulhu · ${r.h} %</small></div></div>`;   // tiradas de versiones anteriores
+    return `<div class="tir"><div class="n">${r.r}</div><div class="d">${desglose(r)}<small>${hora(r.f)}</small></div></div>`;
+  };
+  const html = historial.length ? historial.map(fila).join('')
     : `<p style="text-align:center;color:var(--tenue);padding:18px 0">${t.sinTiradas}</p>`;
   abreHoja(t.historial, html, historial.length ? [['borrar', t.borrar], ['cerrar', t.cerrar, 1]] : [['cerrar', t.cerrar, 1]]);
-}
-
-function cambiaHab(d) {
-  hab = Math.max(1, Math.min(99, hab + d));
-  
-  if (modo !== 'cth') { modo = 'cth'; }
-  pintaSelector();
 }
 
 /* ───────────── Eventos ───────────── */
 construyeRejilla();
 
-// botones de habilidad: un toque suma uno; si se mantiene, repite cada vez más rápido
+// botones − / + de los sistemas: un toque suma un paso; si se mantiene, repite cada vez más rápido
 let relojRep = 0;
 function paraRep() { clearTimeout(relojRep); relojRep = 0; }
 document.addEventListener('pointerdown', e => {
-  const b = e.target.closest('[data-hab]');
+  const b = e.target.closest('[data-num]');
   if (!b) return;
   e.preventDefault();
-  const d = +b.dataset.hab;
-  cambiaHab(d);
+  const id = b.dataset.num, d = +b.dataset.p;
+  cambiaCampo(id, d, true);
   let espera = 380;
-  const sigue = () => { cambiaHab(d); espera = Math.max(45, espera * 0.8); relojRep = setTimeout(sigue, espera); };
+  const sigue = () => { cambiaCampo(id, d, true); espera = Math.max(45, espera * 0.8); relojRep = setTimeout(sigue, espera); };
   relojRep = setTimeout(sigue, espera);
 });
 ['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(ev => document.addEventListener(ev, paraRep, true));
 
 document.addEventListener('click', e => {
   if (agitar === true && !escucha && !denegado) activaAgitar();      // en iPhone el permiso se renueva con el primer toque
-  const el = e.target.closest('button, .celda.dado, #cth, #tapete, #velo');
+  const el = e.target.closest('button, .celda.dado, #tapete, #velo');
   if (!el) return cierraMenus();
   if (el.id === 'btnIdioma') return alternaMenu('#menuIdioma');
   if (el.id === 'btnTema') return alternaMenu('#menuTema');
   if (el.dataset.idioma) { idioma = el.dataset.idioma; guarda('dicetech-idioma', idioma); cierraMenus(); return aplicaIdioma(); }
   if (el.dataset.tema) { tema = el.dataset.tema; guarda('dicetech-tema', tema); cierraMenus(); return pintaTema(); }
   cierraMenus();
-  if (el.dataset.hab) return;                                         // ya lo lleva pointerdown
+  if (el.dataset.num) return;                                         // ya lo lleva pointerdown
+  if (el.dataset.sis) return eligeSistema(el.dataset.sis);
+  if (el.dataset.seg) { const c = campoDef(el.dataset.seg); const o = c && c.ops.find(o => String(o[0]) === el.dataset.v); return o && cambiaCampo(el.dataset.seg, o[0]); }
+  if (el.dataset.sw) return cambiaCampo(el.dataset.sw, !est()[el.dataset.sw]);
   if (el.id === 'btnVolver') { if (history.state && history.state.tapete) history.back(); else cierraTapete(); return; }
   if (el.id === 'btnRepetir') return tirar();
   if (el.id === 'tapete') return tirar();                             // tocar el tapete también lanza
-  if (el.dataset.menos) {
+ if (el.dataset.menos) {
     const k = el.dataset.menos;
     if (libre[k] > 0) libre[k]--;
-    modo = 'libre'; 
+    modo = 'libre'; sis = null;
     return pintaSelector();
   }
   if (el.dataset.d) {
     const k = el.dataset.d;
-    modo = 'libre'; 
+    modo = 'libre'; sis = null;
     if (totalDados() + (k === 'd100' ? 2 : 1) > MAX_DADOS) { pintaSelector(); return aviso(t.maxDados.replace('{n}', MAX_DADOS)); }
     libre[k]++; giraMini(k);
     return pintaSelector();
   }
   if (el.dataset.mod) {
     mod = Math.max(-99, Math.min(99, mod + +el.dataset.mod));
-    modo = 'libre'; 
+    modo = 'libre'; sis = null;
     return pintaSelector();
   }
-  if (el.id === 'cth') { if (e.target.id !== 'hab') { modo = 'cth'; giraMini('cth'); pintaSelector(); } return; }
   if (el.id === 'btnVaciar') { for (const k of ORDEN) libre[k] = 0; mod = 0; return pintaSelector(); }
   if (el.id === 'btnLanzar') return abreTapete();
   if (el.id === 'btnHist') return abreHistorial();
@@ -729,14 +811,20 @@ document.addEventListener('click', e => {
   if (el.dataset.acc === 'cerrar' || (el.id === 'velo' && e.target === el)) return cierraHoja();
   if (el.dataset.acc === 'borrar') { historial = []; guarda('dicetech-historial-v1', historial); return abreHistorial(); }
 });
-$('#hab').addEventListener('change', () => {
-  hab = Math.max(1, Math.min(99, Math.round(+$('#hab').value) || 1));
-  
-  modo = 'cth'; 
-  pintaSelector();
+// números que se pueden teclear (habilidad, dados…)
+document.addEventListener('change', e => {
+  if (e.target.id === 'selEd') {
+    ED[sis] = e.target.value; guarda('dicetech-ed-' + sis, ED[sis]);
+    confirmar = false; est(); return pintaSelector();
+  }
+  const id = e.target.dataset && e.target.dataset.campo;
+  if (!id) return;
+  const n = parseInt(String(e.target.value).replace('−', '-'), 10);
+  if (isNaN(n)) return pintaSelector();
+  cambiaCampo(id, n, false);
 });
-$('#hab').addEventListener('focus', () => { $('#hab').select(); modo = 'cth'; pintaSelector(); });
-$('#hab').addEventListener('keydown', e => { if (e.key === 'Enter') $('#hab').blur(); });
+document.addEventListener('focusin', e => { if (e.target.classList.contains('numIn') && !e.target.readOnly) e.target.select(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('numIn')) e.target.blur(); });
 window.addEventListener('popstate', () => { if (enTapete) cierraTapete(); });
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
@@ -768,6 +856,32 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 })();
 
 aplicaIdioma();
+
+/* ───────────── Entrada ───────────── */
+// Al tocar: suena un puñado de dados, se pide el permiso de agitar (el iPhone solo lo deja desde un toque) y se va
+document.body.classList.add('en-intro');
+document.querySelector('meta[name="theme-color"]').content = '#011a0e';
+$('#introToca').textContent = t.tocaEmpezar;
+let introFuera = false;
+function quitaIntro() {
+  if (introFuera) return;
+  introFuera = true;
+  despiertaAudio();
+  if (puedeAgitar && agitar !== false && !escucha && !denegado) activaAgitar(false);
+  const tipos = ['d20', 'd6', 'd8', 'd12', 'd10', 'd4'];
+  const suena = () => {
+    for (let i = 0; i < 9; i++) setTimeout(() => golpe(9 + Math.random() * 15, ['dado', 'dado', 'suelo', 'pared'][i % 4], tipos[i % tipos.length]), 40 + i * (55 + Math.random() * 45));
+  };
+  if (ac && ac.state !== 'running' && ac.resume) ac.resume().then(suena).catch(() => {}); else suena();
+  const intro = $('#intro');
+  intro.classList.add('fuera');
+  document.body.classList.remove('en-intro');
+  pintaTema();
+  setTimeout(() => intro.remove(), sinMov() ? 0 : 600);
+}
+$('#intro').addEventListener('click', quitaIntro);
+document.addEventListener('keydown', e => { if (!introFuera && (e.key === 'Enter' || e.key === ' ')) quitaIntro(); });
+
 if (puedeAgitar && agitar !== false) activaAgitar();     // Android se activa solo; el iPhone espera a un toque
 new ResizeObserver(() => { if (enTapete) ajusta(); }).observe(lienzo);
 (document.fonts && document.fonts.load ? Promise.race([document.fonts.load('700 40px Cinzel'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve())

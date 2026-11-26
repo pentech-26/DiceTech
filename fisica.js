@@ -3,7 +3,7 @@ import * as C from './lib/cannon-es.min.js';
 import { crear } from './dados.js';
 
 export const PASO = 1 / 120;
-export const FUERZA = [0, 22.5, 23.5, 26, 27.5, 28.5, 29.5, 30.5, 31, 31, 28, 26, 23];   // velocidad de salida según el número de dados
+export const FUERZA = [0, 22.5, 23.5, 26, 27.5, 28.5, 29.5, 30.5, 31, 31, 28, 26, 23, 23, 23, 23];   // velocidad de salida según el número de dados
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Mesa {
@@ -36,16 +36,17 @@ export class Mesa {
   }
 
   // abajo: margen sobre el borde inferior que no deben pisar los dados quietos (los botones flotantes)
-  limites(hw, hd, abajo = 0) {
-    this.hw = hw; this.hd = hd; this.abajo = abajo;
+  // arriba: margen extra bajo el borde superior (marcos dibujados de los fondos de cada sistema)
+  limites(hw, hd, abajo = 0, arriba = 0) {
+    this.hw = hw; this.hd = hd; this.abajo = abajo; this.arriba = arriba;
     this.pIzq.position.set(-hw, 0, 0);
     this.pDer.position.set(hw, 0, 0);
-    this.pFondo.position.set(0, 0, -hd);
+    this.pFondo.position.set(0, 0, -hd + arriba);
     if (!this.entrando) this.pFrente.position.set(0, 0, hd - abajo);
     for (const d of this.dados) {            // si la bandeja encoge, que ningún dado quede fuera
       const p = d.cuerpo.position, m = d.def.radio;
       p.x = Math.max(-hw + m, Math.min(hw - m, p.x));
-      p.z = Math.max(-hd + m, Math.min(hd - m, p.z));
+      p.z = Math.max(-hd + arriba + m, Math.min(hd - m, p.z));
     }
   }
 

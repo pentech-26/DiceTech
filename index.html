@@ -35,6 +35,17 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 svg{display:block}
 [hidden]{display:none!important}
 
+/* ═════════ Entrada (splash de Davito, con el título dibujado) ═════════ */
+#intro{position:fixed;inset:0;z-index:80;background:#011a0e url(splash.webp) center/cover no-repeat;cursor:pointer;transition:opacity .55s ease}
+#intro.fuera{opacity:0;pointer-events:none}
+body.en-intro{background:#011108}
+.introPie{position:absolute;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}
+#introToca{font:700 21px/1.2 'Cinzel',Georgia,serif;letter-spacing:.12em;text-transform:uppercase;color:#f0c86e;
+  text-shadow:0 0 14px rgba(240,190,90,.55),0 2px 4px rgba(0,0,0,.6);animation:latidoToca 2.2s ease-in-out infinite}
+@keyframes latidoToca{0%,100%{opacity:.55}50%{opacity:1}}
+.introFirma{margin-top:12px;font-size:13px;letter-spacing:.08em;color:#9fbcab;opacity:.8}
+@media (prefers-reduced-motion:reduce){#introToca{animation:none;opacity:.9}#intro{transition:none}}
+
 /* ═════════ Selector ═════════ */
 #sel{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 14px 8px}
 header{position:relative;display:flex;align-items:center;justify-content:space-between;height:46px;flex:none}
@@ -51,20 +62,48 @@ h1{margin:0;position:absolute;left:0;right:0;text-align:center;pointer-events:no
 .menu button.activo{background:var(--panel2);color:var(--oro);font-weight:600}
 .menu button svg{width:20px;height:20px;flex:none}
 
-/* Tarjeta Cthulhu */
-#cth{flex:none;margin-top:10px;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 8px;border-radius:20px;
-  background:var(--panel);border:1.5px solid var(--borde);transition:border-color .2s, box-shadow .2s}
-#cth.activa{border-color:var(--oro);box-shadow:0 0 0 3px rgba(210,173,99,.18), 0 6px 18px rgba(0,0,0,.25)}
-#cth canvas{width:64px;height:64px;flex:none}
-.cthTxt{flex:1;min-width:0}
-.cthT{font:400 22px/1.05 'IM Fell English SC',Georgia,serif;color:var(--oro);white-space:nowrap}
-.cthS{margin-top:3px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--tenue)}
+/* Tarjeta de sistemas de rol */
+#sis{flex:none;margin-top:8px;padding:8px;border-radius:20px;background:var(--panel);border:1.5px solid var(--borde);transition:border-color .2s, box-shadow .2s}
+#sis.activa{border-color:var(--oro);box-shadow:0 0 0 3px rgba(210,173,99,.18), 0 6px 18px rgba(0,0,0,.25)}
+.sisT{margin:0 4px 6px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--tenue)}
+.pestanas{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.pestanas button{height:38px;border-radius:12px;background:var(--panel2);border:1px solid var(--borde);
+  font:400 15.5px/1 'IM Fell English SC',Georgia,serif;letter-spacing:0;color:var(--tinta);white-space:nowrap;overflow:hidden;text-overflow:clip;padding:0 2px}
+.pestanas button.activo{background:var(--oro);color:var(--sobreOro);border-color:transparent}
+/* La tarjeta se tiñe con el color de cada sistema */
+#sis.activa[data-sis="dnd"]{border-color:#c9a05a;background:linear-gradient(180deg,rgba(214,170,96,.24),rgba(214,170,96,.06)),var(--panel)}
+#sis[data-sis="dnd"] .pestanas button.activo{background:#d6aa60;color:#2a1808}
+#sis.activa[data-sis="vam"]{border-color:#a3263b;box-shadow:0 0 0 3px rgba(163,38,59,.2),0 6px 18px rgba(0,0,0,.25);background:linear-gradient(180deg,rgba(150,20,45,.3),rgba(150,20,45,.08)),var(--panel)}
+#sis[data-sis="vam"] .pestanas button.activo{background:#9e1f35;color:#fff0ec}
+#sis.activa[data-sis="cth"]{border-color:#3f9a74;box-shadow:0 0 0 3px rgba(63,154,116,.2),0 6px 18px rgba(0,0,0,.25);background:linear-gradient(180deg,rgba(40,130,95,.26),rgba(40,130,95,.06)),var(--panel)}
+#sis[data-sis="cth"] .pestanas button.activo{background:#2f7a5c;color:#eef8f2}
+#sis.activa[data-sis="wfrp"]{border-color:#9a948a;box-shadow:0 0 0 3px rgba(154,148,138,.2),0 6px 18px rgba(0,0,0,.25);background:linear-gradient(180deg,rgba(150,145,135,.2),rgba(150,145,135,.05)),var(--panel)}
+#sis[data-sis="wfrp"] .pestanas button.activo{background:#6e6a62;color:#f3efe8}
+#sisCuerpo{margin-top:8px}
+.selEd{position:relative}
+.selEd::after{content:'';position:absolute;right:14px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--tenue);border-bottom:2px solid var(--tenue);transform:rotate(45deg);pointer-events:none}
+#selEd{width:100%;height:38px;padding:0 34px 0 12px;border-radius:12px;border:1px solid var(--borde);background:var(--fondo);color:var(--tinta);
+  font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-appearance:none;appearance:none}
+.campos{display:grid;grid-template-columns:1fr 1fr;gap:7px 8px;margin-top:7px}
+.campo{min-width:0;display:flex;flex-direction:column;gap:3px}
+.campo.ancho{grid-column:1/-1}
+.campo .et{padding-left:2px;font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.campo .ctl{display:flex;gap:5px}
+.campo .ctl .paso{width:38px;height:38px;font-size:22px}
+.numIn{flex:1;min-width:0;height:38px;border-radius:12px;border:1px solid var(--oro2);background:var(--fondo);color:var(--tinta);
+  text-align:center;font:700 20px/1 'Cinzel',Georgia,serif;-webkit-user-select:text;user-select:text}
+.numIn[readonly]{-webkit-user-select:none;user-select:none}
+.seg{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--fondo);border:1px solid var(--borde)}
+.seg button{flex:1;min-width:0;height:32px;border-radius:9px;font-size:14px;font-weight:600;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.seg button.activo{background:var(--oro);color:var(--sobreOro)}
+.campo.fila{flex-direction:row;align-items:center;justify-content:space-between}
+.interruptor{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px 0 4px;border-radius:17px;background:var(--fondo);border:1px solid var(--borde);font-size:14px;font-weight:600;color:var(--tenue)}
+.interruptor i{width:26px;height:26px;border-radius:50%;background:var(--borde);transition:.2s}
+.interruptor.on{color:var(--oro)}
+.interruptor.on i{background:var(--oro)}
 .paso{display:grid;place-items:center;width:42px;height:46px;border-radius:13px;background:var(--panel2);border:1px solid var(--borde);
   font-size:24px;font-weight:500;line-height:1;flex:none}
-.paso:active,.celda:active,.redondo:active,.menos:active{transform:scale(.94)}
-#hab{width:66px;height:46px;border-radius:13px;border:1px solid var(--oro2);background:var(--fondo);color:var(--tinta);flex:none;
-  text-align:center;font:700 26px/1 'Cinzel',Georgia,serif;-webkit-user-select:text;user-select:text;appearance:textfield;-moz-appearance:textfield}
-#hab::-webkit-outer-spin-button,#hab::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.paso:active,.celda:active,.redondo:active,.menos:active,.pestanas button:active,.seg button:active{transform:scale(.94)}
 .paso.mini{width:38px}
 
 .separa{flex:none;display:flex;align-items:center;gap:12px;margin:12px 4px 10px;font:400 17px/1 'IM Fell English SC',Georgia,serif;color:var(--tenue)}
@@ -114,6 +153,14 @@ footer svg{width:19px;height:19px}
 #fieltro{position:absolute;inset:7px;border-radius:38px;background-color:var(--fieltro);
   background-image:radial-gradient(130% 85% at 50% 42%,rgba(255,255,255,.09),rgba(0,0,0,.34)),var(--ruido,none);
   box-shadow:inset 0 0 46px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.06)}
+/* Fondos por sistema: la imagen a pantalla completa, estirada para que el marco se vea entero */
+#tapete[data-fondo]{background-size:100% 100%;background-repeat:no-repeat;background-position:center}
+#tapete[data-fondo] #fieltro{display:none}
+#tapete[data-fondo="dnd"]{background-color:#6b2d05;background-image:url(fondos/dnd.webp)}
+#tapete[data-fondo="vam"]{background-color:#160407;background-image:url(fondos/vam.webp)}
+#tapete[data-fondo="cth"]{background-color:#071409;background-image:url(fondos/cth.webp)}
+#tapete[data-fondo="wfrp"]{background-color:#21150c;background-image:url(fondos/wfrp.webp)}
+#tapete[data-fondo="dnd"] #pista{color:#3b220d;text-shadow:0 1px 0 rgba(255,236,190,.55)}
 #lienzo{position:absolute;inset:0;width:100%;height:100%;display:block}
 #pista{position:absolute;left:12%;right:12%;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;
   font:400 27px/1.25 'IM Fell English SC',Georgia,serif;letter-spacing:.03em;color:#f1e7cc;text-shadow:0 2px 10px rgba(0,0,0,.5);
@@ -129,6 +176,7 @@ footer svg{width:19px;height:19px}
 @keyframes entra{from{transform:translateX(-50%) scale(.7);opacity:0}to{transform:translateX(-50%);opacity:1}}
 #resN{font:700 54px/1 'Cinzel',Georgia,serif}
 #resNiv{margin-top:3px;font:400 25px/1.05 'IM Fell English SC',Georgia,serif}
+#resNiv .cif{font-family:'Cinzel',Georgia,serif;font-weight:700;font-size:.82em}
 #resDet{margin-top:5px;font-size:14px;line-height:1.3;color:#b7c4ba;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #resOtra{margin-top:7px;font-size:13px;color:#8fa196}
 #resT[data-n="critico"] #resN,#resT[data-n="critico"] #resNiv{color:#f0c75e}
@@ -136,6 +184,7 @@ footer svg{width:19px;height:19px}
 #resT[data-n="exito"] #resN,#resT[data-n="exito"] #resNiv{color:#8fe08a}
 #resT[data-n="fallo"] #resN,#resT[data-n="fallo"] #resNiv{color:#d8cabd}
 #resT[data-n="pifia"] #resN,#resT[data-n="pifia"] #resNiv{color:#ff7a6b}
+#resT[data-n="sucio"] #resN,#resT[data-n="sucio"] #resNiv{color:#ff6fa8}
 .flota{position:absolute;left:18px;right:18px;bottom:22px;display:flex;justify-content:space-between;pointer-events:none}
 .flota button{pointer-events:auto;display:flex;align-items:center;gap:8px;height:50px;padding:0 18px 0 14px;border-radius:25px;
   background:rgba(6,16,12,.55);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);
@@ -158,7 +207,8 @@ footer svg{width:19px;height:19px}
 .tir .d small{display:block;color:var(--tenue);font-size:13px}
 html[data-tema="dia"] .tir{--critico:#a8760a;--especial:#12806a;--exito:#2e7d32;--fallo:#77695e;--pifia:#c0392b}
 .tir[data-n="critico"] .n{color:var(--critico)}.tir[data-n="especial"] .n{color:var(--especial)}
-.tir[data-n="exito"] .n{color:var(--exito)}.tir[data-n="fallo"] .n{color:var(--fallo)}.tir[data-n="pifia"] .n{color:var(--pifia)}
+.tir[data-n="exito"] .n{color:var(--exito)}.tir[data-n="fallo"] .n{color:var(--fallo)}.tir[data-n="pifia"] .n{color:var(--pifia)}.tir[data-n="sucio"] .n{color:#e0558f}
+.tir .d small+small{margin-top:1px}
 .hojaB{display:flex;gap:8px;margin-top:12px}
 .hojaB button{flex:1;height:48px;border-radius:13px;background:var(--panel2);border:1px solid var(--borde);font-size:16px;font-weight:600}
 .hojaB button.pral{background:var(--oro);color:var(--sobreOro);border-color:transparent}
@@ -169,11 +219,14 @@ html[data-tema="dia"] .tir{--critico:#a8760a;--especial:#12806a;--exito:#2e7d32;
 #gira{position:fixed;inset:0;z-index:90;background:var(--fondo);display:none;place-items:center;
   font:400 28px/1 'IM Fell English SC',Georgia,serif;color:var(--oro)}
 @media (orientation:landscape) and (max-height:520px){#gira{display:grid}}
-@media (max-height:700px){#cth canvas{width:54px;height:54px}.celda canvas{width:62px;height:62px}#btnLanzar{height:56px}.separa{margin:8px 4px 7px}}
+@media (max-height:700px){.celda canvas{width:62px;height:62px}#btnLanzar{height:56px}.separa{margin:8px 4px 7px}}
 @media (prefers-reduced-motion:reduce){.menea,#hoja,#resT.ver{animation:none}#pista{animation:none;opacity:.6}}
 </style>
 </head>
 <body>
+<div id="intro" role="button" aria-label="DiceTech">
+  <div class="introPie"><div id="introToca"></div><div class="introFirma">by PenTech</div></div>
+</div>
 <div id="sel">
   <header>
     <div class="con izq">
@@ -189,12 +242,13 @@ html[data-tema="dia"] .tir{--critico:#a8760a;--especial:#12806a;--exito:#2e7d32;
     </div>
   </header>
 
-  <section id="cth">
-    <canvas data-mini="cth"></canvas>
-    <div class="cthTxt"><div class="cthT" id="cthT"></div><div class="cthS" id="cthS"></div></div>
-    <button class="paso" data-hab="-1" aria-label="−">−</button>
-    <input id="hab" type="number" inputmode="numeric" min="1" max="99">
-    <button class="paso" data-hab="1" aria-label="+">+</button>
+  <section id="sis">
+    <div class="sisT" id="sisT"></div>
+    <div class="pestanas" id="pestanas"></div>
+    <div id="sisCuerpo" hidden>
+      <div class="selEd"><select id="selEd" aria-label="Edición"></select></div>
+      <div class="campos" id="campos"></div>
+    </div>
   </section>
 
   <div class="separa" id="separa"></div>

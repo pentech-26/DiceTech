@@ -85,11 +85,12 @@ const cache = {};
 // tipos: d4 d6 d8 d10 d12 d20 y d00 (el d10 de las decenas)
 export function crear(tipo) {
   if (cache[tipo]) return cache[tipo];
-  const forma = FORMAS[tipo === 'd00' ? 'd10' : tipo];
+  const base = tipo === 'd00' || tipo === 'd10n' || tipo === 'd10h' ? 'd10' : tipo;   // d10n y d10h: d10 de Vampiro (negro y de Hambre)
+  const forma = FORMAS[base];
   const r0 = Math.max(...forma.verts.map(len));
   const verts = forma.verts.map(v => esc(v, forma.radio / r0));
   const caras = hallaCaras(verts);
-  const lados = tipo === 'd00' ? 10 : +tipo.slice(1);
+  const lados = +base.slice(1);
   let valores;
   if (tipo === 'd4') valores = [1, 2, 3, 4];                       // en el d4 el valor va en los vértices
   else if (lados === 10) valores = reparte(caras, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
